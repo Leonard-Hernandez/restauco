@@ -33,13 +33,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static com.lsoftware.restauco.entity.member.model.MemberRole.*;
 
 /**
  * The tools of the restaurant's assistant. They call the same use cases as the panel, so the
- * numbers match what the owner sees on /panel/estadisticas. Everything is read-only except
+ * numbers match what the owner sees on /panel/estadisticas. Everything here is read-only except
  * marking a dish or an ingredient sold out, which the kitchen can do from its screen too.
+ * Recording sales lives in {@link SalesTools}.
  */
 @Component
 @RequiredArgsConstructor
@@ -54,8 +56,13 @@ public class RestaurantTools {
     private final ManageDishUseCase dishes;
     private final ManageIngredientUseCase ingredients;
     private final GetDeliveryUseCase deliveries;
+    private final SalesTools salesTools;
 
     public List<McpTool> tools() {
+        return Stream.concat(restaurantTools().stream(), salesTools.tools().stream()).toList();
+    }
+
+    private List<McpTool> restaurantTools() {
         return List.of(
                 new McpTool("get_sales_report", "Ventas",
                         "Sales of a period, counted back from today in the restaurant's timezone (TODAY, WEEK = 7 days, "
@@ -164,6 +171,7 @@ public class RestaurantTools {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", t.id());
         if (t.isDelivery()) m.put("delivery", t.deliveryId());
+        else if (t.isCounter()) m.put("counter", true);
         else m.put("table", t.tableNumber());
         m.put("status", t.status());
         m.put("source", t.source());
