@@ -41,7 +41,7 @@ class CloseSessionUseCaseTest {
     private final TicketGateway tickets = mock(TicketGateway.class);
     private final PaymentMethodGateway methods = mock(PaymentMethodGateway.class);
     private final OrderEventGateway events = mock(OrderEventGateway.class);
-    private final CloseSessionUseCase useCase = new CloseSessionUseCase(sessions, tickets, methods, events,
+    private final CloseSessionUseCase useCase = new CloseSessionUseCase(sessions, tickets, new PaymentSplitter(methods), events,
             Clock.fixed(Instant.parse("2026-10-21T01:00:00Z"), ZoneOffset.UTC));
 
     @BeforeEach
