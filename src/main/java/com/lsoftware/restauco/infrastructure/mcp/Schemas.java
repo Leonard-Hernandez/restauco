@@ -30,6 +30,16 @@ final class Schemas {
         return prop(name, Map.of("type", "string", "enum", values, "description", description), mandatory);
     }
 
+    Schemas array(String name, String description, Map<String, Object> items, boolean mandatory) {
+        return prop(name, Map.of("type", "array", "description", description, "items", items), mandatory);
+    }
+
+    /** A map from string keys to lists of strings, e.g. modifier group id -> chosen option ids. */
+    Schemas stringListMap(String name, String description, boolean mandatory) {
+        return prop(name, Map.of("type", "object", "description", description,
+                "additionalProperties", Map.of("type", "array", "items", Map.of("type", "string"))), mandatory);
+    }
+
     Map<String, Object> build() {
         Map<String, Object> schema = new LinkedHashMap<>();
         schema.put("type", "object");

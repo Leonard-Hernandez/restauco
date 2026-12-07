@@ -8,6 +8,7 @@ import com.lsoftware.restauco.entity.tenant.model.Tenant;
 import com.lsoftware.restauco.usecase.member.ResolveMemberUseCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,7 +48,13 @@ class McpControllerTest {
                         Set.of(MemberRole.OWNER), true, (args, member) -> Map.of("total", 1)),
                 new McpTool("fails", "Fails", "Always fails", Schemas.object().build(),
                         Set.of(MemberRole.OWNER), true,
-                        (args, member) -> { throw new DomainException("TABLE_NOT_FOUND", "Table not found"); })));
+                        (args, member) -> { throw new DomainException("TABLE_NOT_FOUND", "Table not found"); }),
+                new McpTool("races", "Races", "Loses a uniqueness race", Schemas.object().build(),
+                        Set.of(MemberRole.OWNER), false,
+                        (args, member) -> { throw new DataIntegrityViolationException("uq_session_client_ref"); }),
+                new McpTool("breaks", "Breaks", "Violates a check constraint", Schemas.object().build(),
+                        Set.of(MemberRole.OWNER), false,
+                        (args, member) -> { throw new DataIntegrityViolationException("order_ticket_place_check"); })));
     }
 
     @Test
@@ -105,6 +112,28 @@ class McpControllerTest {
         var result = (Map<String, Object>) response.get("result");
         assertThat(result.get("isError")).isEqualTo(true);
         assertThat(result.toString()).contains("TABLE_NOT_FOUND");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aLostUniquenessRaceIsAToolErrorTheCallerCanRetry() {
+        var response = (Map<String, Object>) controller.handle("toches-arepas",
+                rpc(9, "tools/call", Map.of("name", "races")), jwt).getBody();
+
+        assertThat(response).doesNotContainKey("error");
+        var result = (Map<String, Object>) response.get("result");
+        assertThat(result.get("isError")).isEqualTo(true);
+        assertThat(result.toString()).contains("CONFLICT").doesNotContain("uq_session_client_ref");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void otherIntegrityFailuresAreNotPresentedAsRetryable() {
+        var response = (Map<String, Object>) controller.handle("toches-arepas",
+                rpc(10, "tools/call", Map.of("name", "breaks")), jwt).getBody();
+
+        assertThat(response.toString()).doesNotContain("CONFLICT");
+        assertThat((Map<String, Object>) response.get("error")).containsEntry("code", -32603);
     }
 
     @Test
