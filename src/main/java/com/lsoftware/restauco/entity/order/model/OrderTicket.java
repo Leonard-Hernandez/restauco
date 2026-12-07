@@ -44,6 +44,25 @@ public record OrderTicket(
         return create(sessionId, null, null, deliveryId, TicketSource.DELIVERY, null, items, false, now);
     }
 
+    /** Sold over the counter: handed over already, so it never shows up in the kitchen. */
+    public static OrderTicket forCounter(Long sessionId, String sellerSub, List<TicketItem> items, OffsetDateTime now) {
+        long total = items.stream().mapToLong(TicketItem::lineTotal).sum();
+        return new OrderTicket(null, sessionId, null, null, null, TicketStatus.DELIVERED, TicketSource.COUNTER,
+                sellerSub, items, total, now, now, null, null, now, null, null, null);
+    }
+
+    public boolean isCounter() {
+        return source == TicketSource.COUNTER;
+    }
+
+    /** Undoes a counter sale recorded by mistake; other tickets follow the kitchen's states. */
+    public OrderTicket voidCounterSale(String reason, OffsetDateTime now) {
+        if (!isCounter() || status == TicketStatus.CANCELLED) throw new InvalidTicketStateException();
+        return new OrderTicket(id, sessionId, tableId, tableNumber, deliveryId, TicketStatus.CANCELLED, source, waiterSub,
+                items, total, createdAt, sentAt, startedAt, readyAt, deliveredAt, now,
+                reason != null && !reason.isBlank() ? reason.strip() : null, version);
+    }
+
     private static OrderTicket create(Long sessionId, Long tableId, Integer tableNumber, Long deliveryId,
                                       TicketSource source, String waiterSub, List<TicketItem> items, boolean direct,
                                       OffsetDateTime now) {
