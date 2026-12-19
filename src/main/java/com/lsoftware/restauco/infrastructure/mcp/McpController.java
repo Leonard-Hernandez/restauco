@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -38,6 +39,9 @@ import java.util.Optional;
 @Tag(name = "MCP", description = "The restaurant for an AI assistant: sales, tables, orders, menu")
 @SecurityRequirement(name = "bearerAuth")
 public class McpController {
+
+    /** Unique index of V6__counter_sales.sql. */
+    private static final String CLIENT_REF_INDEX = "uq_session_client_ref";
 
     static final List<String> PROTOCOL_VERSIONS = List.of("2025-06-18", "2025-03-26", "2024-11-05");
 
@@ -139,7 +143,18 @@ public class McpController {
             return toolError(e.getCode() + ": " + e.getMessage());
         } catch (IllegalArgumentException e) {
             return toolError("INVALID_ARGUMENT: " + e.getMessage());
+        } catch (DataIntegrityViolationException e) {
+            // Only a lost race on a counter sale's clientRef is worth retrying: the retry returns the winner.
+            // Any other integrity failure would fail again, so it stays an internal error.
+            if (!isClientRefRace(e)) throw e;
+            log.info("MCP tool {} lost a clientRef race", name);
+            return toolError("CONFLICT: the same sale was just recorded by another request; call the tool again to get it");
         }
+    }
+
+    private static boolean isClientRefRace(DataIntegrityViolationException e) {
+        String detail = e.getMostSpecificCause().getMessage();
+        return detail != null && detail.contains(CLIENT_REF_INDEX);
     }
 
     private static Map<String, Object> toolError(String message) {
