@@ -11,4 +11,7 @@ public interface SessionGateway {
     Optional<TableSession> findOpenByTable(Long tableId);
     /** Open bills of tables (deliveries have their own list). */
     List<TableSession> findAllOpen();
+    Optional<TableSession> findByClientRef(String clientRef);
+    /** Counter sales (charged or voided), newest first. */
+    List<TableSession> findRecentCounterSales(int limit);
 }

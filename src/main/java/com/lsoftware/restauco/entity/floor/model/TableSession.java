@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * The bill of a table, from its first order until it is paid. A delivery is a bill with no
- * table (tableId null) that also charges the delivery fee.
+ * A bill: of a table, from its first order until it is paid; of a delivery (no table, adds the
+ * delivery fee); or of a counter sale (no table, charged at once).
  */
 public record TableSession(
         Long id,
@@ -21,10 +21,14 @@ public record TableSession(
         Long total,
         List<Payment> payments,
         /** Whole pesos, added to the rounds when charging; 0 for tables. */
-        long deliveryFee
+        long deliveryFee,
+        SessionKind kind,
+        /** Idempotency key given by the client that recorded a counter sale, or null. */
+        String clientRef
 ) {
     public TableSession {
         payments = payments == null ? List.of() : List.copyOf(payments);
+        if (kind == null) kind = tableId == null ? SessionKind.DELIVERY : SessionKind.TABLE;
     }
 
     public TableSession(Long id, Long tableId, SessionStatus status, OffsetDateTime openedAt, OffsetDateTime closedAt,
@@ -32,12 +36,27 @@ public record TableSession(
         this(id, tableId, status, openedAt, closedAt, closedBy, paymentMethodId, paymentMethodName, total, payments, 0);
     }
 
+    public TableSession(Long id, Long tableId, SessionStatus status, OffsetDateTime openedAt, OffsetDateTime closedAt,
+                        String closedBy, Long paymentMethodId, String paymentMethodName, Long total, List<Payment> payments,
+                        long deliveryFee) {
+        this(id, tableId, status, openedAt, closedAt, closedBy, paymentMethodId, paymentMethodName, total, payments,
+                deliveryFee, null, null);
+    }
+
     public static TableSession open(Long tableId, OffsetDateTime now) {
-        return new TableSession(null, tableId, SessionStatus.OPEN, now, null, null, null, null, null, List.of(), 0);
+        return new TableSession(null, tableId, SessionStatus.OPEN, now, null, null, null, null, null, List.of(), 0,
+                SessionKind.TABLE, null);
     }
 
     public static TableSession openDelivery(long fee, OffsetDateTime now) {
-        return new TableSession(null, null, SessionStatus.OPEN, now, null, null, null, null, null, List.of(), fee);
+        return new TableSession(null, null, SessionStatus.OPEN, now, null, null, null, null, null, List.of(), fee,
+                SessionKind.DELIVERY, null);
+    }
+
+    /** A counter sale: opened only to be charged in the same step. */
+    public static TableSession openCounter(String clientRef, OffsetDateTime now) {
+        return new TableSession(null, null, SessionStatus.OPEN, now, null, null, null, null, null, List.of(), 0,
+                SessionKind.COUNTER, clientRef);
     }
 
     public boolean isOpen() {
@@ -45,7 +64,11 @@ public record TableSession(
     }
 
     public boolean isDelivery() {
-        return tableId == null;
+        return kind == SessionKind.DELIVERY;
+    }
+
+    public boolean isCounter() {
+        return kind == SessionKind.COUNTER;
     }
 
     /**
@@ -56,12 +79,13 @@ public record TableSession(
         Payment main = paidWith.stream().max(Comparator.comparingLong(Payment::amount)).orElseThrow();
         String summary = paidWith.stream().map(Payment::name).collect(Collectors.joining(" + "));
         return new TableSession(id, tableId, SessionStatus.CLOSED, openedAt, now, closedBy,
-                main.methodId(), summary.length() > 40 ? main.name() : summary, total, paidWith, deliveryFee);
+                main.methodId(), summary.length() > 40 ? main.name() : summary, total, paidWith, deliveryFee,
+                kind, clientRef);
     }
 
     /** Nothing to charge: the only round was rejected. */
     public TableSession cancel(String closedBy, OffsetDateTime now) {
         return new TableSession(id, tableId, SessionStatus.CANCELLED, openedAt, now, closedBy, null, null, 0L,
-                List.of(), deliveryFee);
+                List.of(), deliveryFee, kind, clientRef);
     }
 }

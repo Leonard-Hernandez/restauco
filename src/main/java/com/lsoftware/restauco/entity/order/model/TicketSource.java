@@ -6,5 +6,7 @@ public enum TicketSource {
     /** Placed by the guest from the table QR: a waiter approves it first. */
     QR,
     /** Ordered for delivery from the website: a waiter confirms it first. */
-    DELIVERY
+    DELIVERY,
+    /** A counter sale: charged at once, never goes through the kitchen. */
+    COUNTER
 }

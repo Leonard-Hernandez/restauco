@@ -1,12 +1,14 @@
 package com.lsoftware.restauco.infrastructure.floor.gateway;
 
 import com.lsoftware.restauco.entity.floor.gateway.SessionGateway;
+import com.lsoftware.restauco.entity.floor.model.SessionKind;
 import com.lsoftware.restauco.entity.floor.model.SessionStatus;
 import com.lsoftware.restauco.entity.floor.model.TableSession;
 import com.lsoftware.restauco.infrastructure.config.db.mapper.TableSessionMapper;
 import com.lsoftware.restauco.infrastructure.config.db.repository.JpaTableSessionRepository;
 import com.lsoftware.restauco.infrastructure.config.db.schema.TableSessionEntity;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -41,5 +43,16 @@ public class SessionJpaGateway implements SessionGateway {
     @Override
     public List<TableSession> findAllOpen() {
         return repo.findByStatusAndTableIdIsNotNull(SessionStatus.OPEN.name()).stream().map(mapper::toDomain).toList();
+    }
+
+    @Override
+    public Optional<TableSession> findByClientRef(String clientRef) {
+        return repo.findByClientRef(clientRef).map(mapper::toDomain);
+    }
+
+    @Override
+    public List<TableSession> findRecentCounterSales(int limit) {
+        return repo.findByKindOrderByOpenedAtDescIdDesc(SessionKind.COUNTER.name(), Limit.of(limit)).stream()
+                .map(mapper::toDomain).toList();
     }
 }

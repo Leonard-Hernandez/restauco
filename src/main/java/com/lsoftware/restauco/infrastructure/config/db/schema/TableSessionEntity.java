@@ -27,7 +27,7 @@ public class TableSessionEntity {
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private Long tenantId;
 
-    /** Null for a delivery */
+    /** Null for a delivery or a counter sale */
     @Column(name = "table_id")
     private Long tableId;
 
@@ -57,4 +57,10 @@ public class TableSessionEntity {
 
     @Column(name = "delivery_fee", nullable = false)
     private long deliveryFee;
+
+    @Column(nullable = false, length = 10)
+    private String kind;
+
+    @Column(name = "client_ref", length = 64)
+    private String clientRef;
 }

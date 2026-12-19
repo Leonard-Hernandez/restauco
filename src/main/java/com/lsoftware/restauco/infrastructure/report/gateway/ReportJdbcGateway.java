@@ -111,6 +111,7 @@ public class ReportJdbcGateway implements ReportGateway {
                        AVG(EXTRACT(EPOCH FROM t.delivered_at - t.ready_at)) / 60 AS pickup
                 FROM order_ticket t
                 WHERE t.tenant_id = :tenant AND t.created_at >= :from AND t.created_at < :to
+                  AND t.source <> 'COUNTER'
                 """;
         return jdbc.queryForObject(sql, params(from, to), (rs, i) -> new KitchenTotals(
                 rs.getInt("rounds"), rs.getInt("from_qr"), rs.getInt("cancelled"),
