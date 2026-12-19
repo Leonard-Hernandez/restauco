@@ -36,7 +36,7 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/mcp/{tenant}")
 @RequiredArgsConstructor
-@Tag(name = "MCP", description = "The restaurant for an AI assistant: sales, tables, orders, menu")
+@Tag(name = "MCP", description = "The restaurant for an AI assistant: sales, tables, orders, menu, counter sales")
 @SecurityRequirement(name = "bearerAuth")
 public class McpController {
 
@@ -49,7 +49,11 @@ public class McpController {
             Herramientas sobre el restaurante: ventas y estadísticas, mesas y cuentas abiertas, pedidos \
             en curso, domicilios y la carta. Responde en español y con pesos colombianos sin decimales ($15.000). \
             Las cifras salen de lo registrado en el sistema: no inventes datos. Antes de marcar un plato \
-            o un ingrediente como agotado o disponible, confirma con la persona cuál es.""";
+            o un ingrediente como agotado o disponible, confirma con la persona cuál es. Para registrar una \
+            venta, busca cada producto con find_products y usa solo los dishId que devuelva: si no aparece, \
+            el restaurante no lo vende y no se registra; si hay varios, pregunta cuál. Confirma productos, \
+            cantidades, total y medio de pago antes de record_counter_sale, y envía clientRef para no \
+            registrarla dos veces.""";
 
     private final TenantGateway tenantGateway;
     private final ResolveMemberUseCase resolveMember;
